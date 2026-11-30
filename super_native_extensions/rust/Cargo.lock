@@ -726,8 +726,6 @@ dependencies = [
 [[package]]
 name = "irondash_message_channel"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad53115fd7eb2204eafdc64fbcc2c05be57c7b5a5af659411d59b9e73ef63080"
 dependencies = [
  "async-trait",
  "core-foundation",

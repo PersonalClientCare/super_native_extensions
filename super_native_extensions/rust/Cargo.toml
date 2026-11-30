@@ -1,4 +1,6 @@
 [workspace]
+# Vendored crates are patched dependencies, not members.
+exclude = ["vendor"]
 
 [profile.release]
 lto = true
@@ -180,6 +182,10 @@ mime_guess = "2.0.4"
 [patch.crates-io]
 # Until the PR gets upstreamed
 mime_guess = { git = "https://github.com/knopp/mime_guess.git", branch = "super_native_extensions" }
+# 0.8.0 with one change in src/message_transport.rs: every isolate gets its own
+# id (irondash PR #84, not released yet). cargokit's crate hash ignores vendor/,
+# so touch this file after editing the vendored source.
+irondash_message_channel = { path = "vendor/irondash_message_channel" }
 
 # irondash_engine_context = { path = "../../../irondash/engine_context/rust" }
 # irondash_run_loop = { path = "../../../irondash/run_loop" }

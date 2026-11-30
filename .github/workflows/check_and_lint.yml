@@ -73,3 +73,5 @@ jobs:
         if: (matrix.os == 'macos-latest')
       - name: Run cargo test
         run: cargo test --manifest-path super_native_extensions/rust/Cargo.toml -- --test-threads=1
+      - name: Run cargo test (vendored irondash_message_channel)
+        run: cargo test --manifest-path super_native_extensions/rust/vendor/irondash_message_channel/Cargo.toml
