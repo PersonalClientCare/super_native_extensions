@@ -1,6 +1,7 @@
 use std::{
     cell::RefCell,
     collections::HashMap,
+    ffi::c_void,
     fs,
     path::PathBuf,
     ptr::NonNull,
@@ -288,26 +289,39 @@ impl PlatformDataReader {
         Ok(None)
     }
 
+    /// The data comes from another application, so it may be empty or no image.
+    fn encode_png(image: &[u8]) -> NativeExtensionsResult<Value> {
+        autoreleasepool(|_| unsafe {
+            // The NSData constructors panic when the initializer returns nil.
+            let data: Option<Id<NSData>> = msg_send_id![
+                NSData::alloc(),
+                initWithBytes: image.as_ptr().cast::<c_void>(),
+                length: image.len(),
+            ];
+            let png = data
+                .and_then(|data| NSBitmapImageRep::imageRepWithData(&data))
+                .and_then(|rep| {
+                    rep.representationUsingType_properties(
+                        NSBitmapImageFileType::PNG,
+                        &NSDictionary::dictionary(),
+                    )
+                })
+                .ok_or(NativeExtensionsError::InvalidData)?;
+            Ok(Value::from_objc(Some(Id::cast(png)))
+                .ok_log()
+                .unwrap_or_default())
+        })
+    }
+
     pub async fn convert_to_png(&self, data: Vec<u8>) -> NativeExtensionsResult<Value> {
         let (future, completer) = FutureCompleter::new();
         let mut completer = Capsule::new(completer);
         let sender = RunLoop::current().new_sender();
         thread::spawn(move || {
-            autoreleasepool(|_| unsafe {
-                let data = NSData::from_vec(data);
-                let rep = NSBitmapImageRep::imageRepWithData(&data).unwrap();
-                let png = rep.representationUsingType_properties(
-                    NSBitmapImageFileType::PNG,
-                    &NSDictionary::dictionary(),
-                );
-
-                let res = Value::from_objc(png.map(|png| Id::cast(png)))
-                    .ok_log()
-                    .unwrap_or_default();
-                sender.send(move || {
-                    let completer = completer.take().unwrap();
-                    completer.complete(Ok(res));
-                });
+            let res = Self::encode_png(&data);
+            sender.send(move || {
+                let completer = completer.take().unwrap();
+                completer.complete(res);
             });
         });
         future.await
@@ -513,4 +527,19 @@ impl PlatformDataReader {
     }
 
     pub fn assign_weak_self(&self, _weak: Weak<PlatformDataReader>) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encode_png_reports_unreadable_data() {
+        for data in [&b""[..], &b"not an image"[..]] {
+            assert!(matches!(
+                PlatformDataReader::encode_png(data),
+                Err(NativeExtensionsError::InvalidData)
+            ));
+        }
+    }
 }
