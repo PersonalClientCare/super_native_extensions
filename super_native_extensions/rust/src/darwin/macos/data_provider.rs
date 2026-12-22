@@ -215,6 +215,7 @@ impl ItemState {
         }
     }
 
+    #[allow(clippy::collapsible_match)]
     fn object_for_type(&self, pasteboard_type: &NSPasteboardType) -> Option<Id<NSObject>> {
         match self.data_provider.upgrade() {
             Some(data_provider) => {
