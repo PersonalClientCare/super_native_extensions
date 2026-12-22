@@ -97,6 +97,7 @@ impl DataObject {
         Ok(())
     }
 
+    #[allow(clippy::collapsible_match)]
     fn get_data_for_item(&self, item: &PlatformDataProvider, ty: &str) -> Option<Vec<u8>> {
         for data in &item.data.representations {
             match data {
